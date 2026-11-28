@@ -1,6 +1,6 @@
 # Setup and first experiment
 
-After cloning, run the commands below from the repository root, the directory containing `train.py` and `scripts/`. Use your allocated GPU number; examples use GPU 0. Training and generation require the course Linux/NVIDIA environment. CPU checks can run on a laptop, but CPU timing is not a 3090 result.
+After cloning, run the commands below from the repository root, the directory containing `miniple/` and `scripts/`. Use your allocated GPU number; examples use GPU 0. Training and generation require the course Linux/NVIDIA environment. CPU checks can run on a laptop, but CPU timing is not a 3090 result.
 
 ## 1. Get the source and inspect it before allocating GPU time
 
@@ -65,7 +65,7 @@ python3 scripts/download_checkpoints.py --checkpoint 50b
 python3 scripts/verify_artifacts.py --checkpoints 50b
 ```
 
-Use `--checkpoint all` and `--checkpoints all` only when both references are needed. Downloads use `distribution.json` and write to `baselines/3b/final_l3_mix.pt` or `baselines/50b/final_l3_mix.pt`. Both are **full training checkpoints**, preserving their original optimizer/RNG state and hashes. They have not been converted into weights-only exports. See [distribution](DISTRIBUTION.md) for repository/tag overrides and private-release access.
+Use `--checkpoint all` and `--checkpoints all` only when both references are needed. Downloads use `config/distribution.json` and write to `baselines/3b/final_l3_mix.pt` or `baselines/50b/final_l3_mix.pt`. Both are **full training checkpoints**, preserving their original optimizer/RNG state and hashes. They have not been converted into weights-only exports. See [distribution](DISTRIBUTION.md) for repository/tag overrides and private-release access.
 
 ## 4. Download the exact prepared 3B data
 
@@ -73,11 +73,11 @@ Download and verify the exact corpus used by the supplied assignment baseline:
 
 ```bash
 python scripts/download_data.py
-python train.py --data-dir data/ultrafineweb_3b --validate-data-only
+python -m miniple.train --data-dir data/ultrafineweb_3b --validate-data-only
 (cd data/ultrafineweb_3b && sha256sum --check ../../baselines/3b/data.sha256)
 ```
 
-The downloader installs into `data/ultrafineweb_3b/` using the independent `data-3b-v1` release configured in `data_distribution.json`. It downloads three roughly 2.01 GB parts and verifies their hashes and the seven extracted files. The corpus contains four packed training streams, frozen validation, the tokenizer, and the original `metadata.json`; preserve all seven files unchanged. It contains only the default 3B data, including the token margins recorded in the baseline manifest. No model checkpoint is needed for scratch training.
+The downloader installs into `data/ultrafineweb_3b/` using the independent `data-3b-v1` release configured in `config/data_distribution.json`. It downloads three roughly 2.01 GB parts and verifies their hashes and the seven extracted files. The corpus contains four packed training streams, frozen validation, the tokenizer, and the original `metadata.json`; preserve all seven files unchanged. It contains only the default 3B data, including the token margins recorded in the baseline manifest. No model checkpoint is needed for scratch training.
 
 The CPU validator checks prepared-file lengths and frozen references. The separate SHA256 command confirms the four training streams as well as validation/tokenizer against the published control. The launcher detects the downloaded metadata and proceeds without reconstructing data. It still runs its CPU checks before querying or waiting for a GPU.
 
@@ -88,8 +88,8 @@ For A/B, you may use the supplied assignment baseline as the unchanged control w
 Reconstruction remains available for studying preparation, independently reproducing the data, or developing a Track D experiment. It uses CPU, disk and network, and needs additional upstream dataset-cache space. The pinned `datasets==5.0.1` environment is required. Use a separate directory so the downloaded reference remains intact:
 
 ```bash
-python -u prepare_data.py --out-dir data/ultrafineweb_3b_rebuilt
-python train.py --data-dir data/ultrafineweb_3b_rebuilt --validate-data-only
+python -u scripts/prepare_data.py --out-dir data/ultrafineweb_3b_rebuilt
+python -m miniple.train --data-dir data/ultrafineweb_3b_rebuilt --validate-data-only
 (cd data/ultrafineweb_3b_rebuilt && sha256sum --check ../../baselines/3b/data.sha256)
 ```
 
@@ -100,7 +100,7 @@ Preparation prints package versions and shuffle settings. It reads only the conf
 For a smaller upstream-access check, reconstruct only the frozen validation stream:
 
 ```bash
-python -u prepare_data.py --out-dir data/validation_check --check-validation-only
+python -u scripts/prepare_data.py --out-dir data/validation_check --check-validation-only
 ```
 
 This checks all 5,000,001 validation tokens and creates no training metadata. It is unnecessary when using the verified prepared-data download. If `DATA_DIR` has no metadata, `scripts/train.sh` still performs full preparation automatically and then starts training; use standalone preparation when you want to inspect the result first.
@@ -123,14 +123,14 @@ Inspect and plot a run:
 
 ```bash
 tail -n 20 runs/my_candidate_3b/train.log
-python loss_plots.py runs/my_candidate_3b
+python scripts/loss_plots.py runs/my_candidate_3b
 # Optional, ongoing refresh in another terminal:
-python loss_plots.py --watch runs/my_candidate_3b
+python scripts/loss_plots.py --watch runs/my_candidate_3b
 ```
 
 Outputs include `metrics.jsonl`, `status`, `train.log`, `latest.pt`, milestone checkpoints, and `final_l3_mix.pt`. The plotter writes `losses.png` and `losses.svg`. Start/validation/completion events and token counters are in the JSONL log.
 
-To change optimizer, architecture, batch geometry, or validation behavior, edit the corresponding student copy and record the diff. `scripts/train.sh` accepts only `--resume` as a positional option; arbitrary `train.py` flags are not forwarded as a general experiment interface. Read its actual command before modifying it. `STAGE1_TOKENS`, `DECAY_TOKENS`, `MIX_START_TOKENS`, and `WARMUP_TOKENS` are explicit environment overrides, but prepared metadata and complete mixture cycles must match.
+To change optimizer, architecture, batch geometry, or validation behavior, edit the corresponding student copy and record the diff. `scripts/train.sh` accepts only `--resume` as a positional option; arbitrary `miniple.train` flags are not forwarded as a general experiment interface. Read its actual command before modifying it. `STAGE1_TOKENS`, `DECAY_TOKENS`, `MIX_START_TOKENS`, and `WARMUP_TOKENS` are explicit environment overrides, but prepared metadata and complete mixture cycles must match.
 
 ## 6. Resume your own interrupted run
 

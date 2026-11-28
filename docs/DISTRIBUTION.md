@@ -27,13 +27,13 @@ From the current source checkout, run:
 
 ```bash
 python scripts/download_data.py
-python train.py --data-dir data/ultrafineweb_3b --validate-data-only
+python -m miniple.train --data-dir data/ultrafineweb_3b --validate-data-only
 (cd data/ultrafineweb_3b && sha256sum --check ../../baselines/3b/data.sha256)
 ```
 
-`data_distribution.json` identifies the data release and ordered part names/hashes; `baselines/3b/data_manifest.json` supplies the canonical extracted-file hashes. The downloader verifies the parts and extracted files before installing `data/ultrafineweb_3b/`. Keep this corpus unchanged for controlled A–C comparisons. Use separate directories for reconstruction or changed Track D data. Keep the parts and extracted data out of Git. Completed parts are cached next to the target in `.ultrafineweb_3b.download` for retries and removed after a successful install. An existing target is accepted only when all seven files already match; otherwise it is preserved and the command fails. Use `--data-dir PATH` for a different destination.
+`config/data_distribution.json` identifies the data release and ordered part names/hashes; `baselines/3b/data_manifest.json` supplies the canonical extracted-file hashes. The downloader verifies the parts and extracted files before installing `data/ultrafineweb_3b/`. Keep this corpus unchanged for controlled A–C comparisons. Use separate directories for reconstruction or changed Track D data. Keep the parts and extracted data out of Git. Completed parts are cached next to the target in `.ultrafineweb_3b.download` for retries and removed after a successful install. An existing target is accepted only when all seven files already match; otherwise it is preserved and the command fails. Use `--data-dir PATH` for a different destination.
 
-Allow about **12 GB free during download/extraction** and about **6 GB for the installed data**, plus environment and model/checkpoint storage. The data release tag is independent of `distribution.json`: model downloads continue to use checkpoint release **v1.1.0**. The seven-file data archive preserves the exact baseline bytes; [upstream notices](DATA_ATTRIBUTION.md) and license copies under `docs/licenses/` accompany it as separate small source/release files.
+Allow about **12 GB free during download/extraction** and about **6 GB for the installed data**, plus environment and model/checkpoint storage. The data release tag is independent of `config/distribution.json`: model downloads continue to use checkpoint release **v1.1.0**. The seven-file data archive preserves the exact baseline bytes; [upstream notices](DATA_ATTRIBUTION.md) and license copies under `docs/licenses/` accompany it as separate small source/release files.
 
 ## Choose only the weights you need
 
@@ -70,7 +70,7 @@ The downloader requires `--checkpoint`; it does not implicitly select both model
 
 ## Repository and release configuration
 
-`distribution.json` records the checkpoint repository and release tag:
+`config/distribution.json` records the checkpoint repository and release tag:
 
 ```json
 {
@@ -79,7 +79,7 @@ The downloader requires `--checkpoint`; it does not implicitly select both model
 }
 ```
 
-The downloader uses this checkpoint release automatically; students do not need to change `distribution.json`. If the instructor provides another location, explicitly override it:
+The downloader uses this checkpoint release automatically; students do not need to change `config/distribution.json`. If the instructor provides another location, explicitly override it:
 
 ```bash
 python3 scripts/download_checkpoints.py --checkpoint 50b \
@@ -113,7 +113,7 @@ For the 3B reference, select `miniple-3b.pt`, install it at `baselines/3b/final_
 - Include the frozen validation/tokenizer files in Git and retain their hash manifest.
 - Upload the unchanged full checkpoints with exactly the asset names above.
 - Keep generated data and experiment outputs out of Git. Publish only the verified prepared 3B corpus as the three assets in its separate data release; do not add extra corpus variants or a 50B corpus.
-- Distribute `DATA_ATTRIBUTION.md` and the files under `docs/licenses/` alongside the data parts. Preserve all seven archive members unchanged, including metadata. Verify each part against `data_distribution.json` and all seven extracted files against `baselines/3b/data_manifest.json`.
+- Distribute `DATA_ATTRIBUTION.md` and the files under `docs/licenses/` alongside the data parts. Preserve all seven archive members unchanged, including metadata. Verify each part against `config/data_distribution.json` and all seven extracted files against `baselines/3b/data_manifest.json`.
 - From a clean source checkout, verify `--checkpoints none`, download each asset separately, and verify the corresponding selection. Check the actual public or authenticated access path chosen for students.
 - Announce the repository, release tag, access requirements, and compute allocation.
 

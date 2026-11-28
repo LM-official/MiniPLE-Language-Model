@@ -6,6 +6,7 @@ from importlib.metadata import PackageNotFoundError, version
 import json
 import math
 import os
+import sys
 from pathlib import Path
 from typing import Iterator, Sequence
 
@@ -13,10 +14,12 @@ import numpy as np
 from huggingface_hub import HfApi
 from tokenizers import Tokenizer
 from tqdm import tqdm
-from data_progress import publish_tokens, read_progress
-from validation_reference import verify_tokenizer_reference, verify_validation_reference
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tokenizer_utils import (
+from miniple.data_progress import publish_tokens, read_progress
+from miniple.validation_reference import verify_tokenizer_reference, verify_validation_reference
+
+from miniple.tokenizer_utils import (
     BOS_TOKEN,
     EXPECTED_VOCAB_SIZE,
     NANOCHAT_TOKENIZER_REPO,
@@ -47,7 +50,7 @@ def parse_args():
     p.add_argument(
         "--tokenizer-json",
         type=Path,
-        default=Path(__file__).resolve().parent / "baselines/validation/tokenizer.json",
+        default=Path(__file__).resolve().parents[1] / "baselines/validation/tokenizer.json",
         help=(
             "Frozen course tokenizer.json (defaults to the bundled reference)."
         ),
@@ -60,7 +63,7 @@ def parse_args():
     p.add_argument("--progressive", action="store_true",
                    help="Publish durable token counts so training can start during preparation")
     p.add_argument("--validation-reference", type=Path,
-                   default=Path(__file__).resolve().parent / "baselines/validation/val_l2.bin",
+                   default=Path(__file__).resolve().parents[1] / "baselines/validation/val_l2.bin",
                    help="Frozen course validation; always checked, including standalone preparation")
     p.add_argument("--check-validation-only", action="store_true",
                    help="Reconstruct and check only the 5M-token validation stream; no training corpus")

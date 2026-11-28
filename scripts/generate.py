@@ -10,9 +10,9 @@ from pathlib import Path
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from inference import KVGenerator
-from model import MiniPLE, MiniPLEConfig
-from tokenizer_utils import load_fixed_nanochat_tokenizer
+from miniple.inference import KVGenerator
+from miniple.model import MiniPLE, MiniPLEConfig
+from miniple.tokenizer_utils import load_fixed_nanochat_tokenizer
 
 
 def main():

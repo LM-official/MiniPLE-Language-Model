@@ -20,7 +20,7 @@ python3 scripts/verify_artifacts.py --checkpoints 3b
 # E/F adaptation: use --checkpoint 50b and verify --checkpoints 50b instead.
 ```
 
-The downloader reads its repository and release tag from `distribution.json` and verifies each checkpoint against the supplied SHA256 manifest before installing it.
+The downloader reads its repository and release tag from `config/distribution.json` and verifies each checkpoint against the supplied SHA256 manifest before installing it.
 
 ## Choose a track
 
@@ -60,7 +60,7 @@ bash scripts/install.sh
 source .venv/bin/activate
 python -m unittest discover -s tests -v
 python scripts/download_data.py
-python train.py --data-dir data/ultrafineweb_3b --validate-data-only
+python -m miniple.train --data-dir data/ultrafineweb_3b --validate-data-only
 (cd data/ultrafineweb_3b && sha256sum --check ../../baselines/3b/data.sha256)
 ```
 
@@ -89,10 +89,9 @@ The training plot includes sampled-softmax objectives with different candidate c
 AGENTS.md                 Instructions for coding agents
 docs/                     Track briefs, protocol, setup, background, readings
 templates/                Proposal, report, and machine-readable result template
-model.py, train.py, ...   Editable training implementation
+miniple/                  Editable model and training implementation
 scripts/                  Install, train, check, evaluate, generate
-distribution.json         Repository and release used by the checkpoint downloader
-data_distribution.json    Separate prepared-data release and integrity manifest
+config/                   Checkpoint and prepared-data release configuration
 tests/                    CPU checks for loss, data, and artifact integrity
 data/ultrafineweb_3b/      Downloaded prepared 3B corpus; excluded from Git
 baselines/3b/             Assignment control, canonical data hashes, optional checkpoint

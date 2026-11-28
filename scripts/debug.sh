@@ -7,8 +7,8 @@ import sys
 from pathlib import Path
 
 import torch
-from model import MiniPLEConfig
-from train import load_metadata, validate_prepared_data
+from miniple.model import MiniPLEConfig
+from miniple.train import load_metadata, validate_prepared_data
 
 data_dir = Path(sys.argv[1])
 cfg = MiniPLEConfig()

@@ -11,18 +11,18 @@ Start by tracing one microbatch through the loader, model, loss, backward pass, 
 | File | What to study or modify |
 |---|---|
 | `scripts/train.sh` | Exact executable recipe, environment overrides, GPU waiting, output lock, resume invocation |
-| `train.py` | Argument defaults; memmap loader; deterministic mixtures; WSD LR; parameter groups; validation; counters; checkpoints |
-| `model.py` | Configuration, PLE, causal local/global attention, sinks integration, FFN, tied embeddings, loss paths |
-| `attention_sinks.py` | Sink normalization/gradients for FlashAttention and portable attention |
-| `muon.py` | Matrix update, momentum, orthogonalization, AdamW groups, state restoration |
-| `sampled_softmax.py` | Candidate construction, target mapping, candidate schedule, RNG state |
-| `prepare_data.py` | Pinned sources, document splits, tokenization, packing, file sizes/metadata |
-| `data_progress.py` | Committed token prefixes and progressive-preparation checks |
-| `tokenizer_utils.py` | Frozen vocabulary/revision, byte-level round trip, delimiter |
-| `loss_plots.py` | Metric reading and separate plots for candidate regimes/full-vocabulary validation |
+| `miniple/train.py` | Argument defaults; memmap loader; deterministic mixtures; WSD LR; parameter groups; validation; counters; checkpoints |
+| `miniple/model.py` | Configuration, PLE, causal local/global attention, sinks integration, FFN, tied embeddings, loss paths |
+| `miniple/attention_sinks.py` | Sink normalization/gradients for FlashAttention and portable attention |
+| `miniple/muon.py` | Matrix update, momentum, orthogonalization, AdamW groups, state restoration |
+| `miniple/sampled_softmax.py` | Candidate construction, target mapping, candidate schedule, RNG state |
+| `scripts/prepare_data.py` | Pinned sources, document splits, tokenization, packing, file sizes/metadata |
+| `miniple/data_progress.py` | Committed token prefixes and progressive-preparation checks |
+| `miniple/tokenizer_utils.py` | Frozen vocabulary/revision, byte-level round trip, delimiter |
+| `scripts/loss_plots.py` | Metric reading and separate plots for candidate regimes/full-vocabulary validation |
 | `scripts/evaluate_loss.py` | Frozen loss scorer with tokenizer and validation hashes |
 | `scripts/evaluate.py` | Fixed zero-shot multiple-choice likelihood scoring |
-| `inference.py`, `scripts/generate.py` | Architecture-specific KV cache and CUDA generation |
+| `miniple/inference.py`, `scripts/generate.py` | Architecture-specific KV cache and CUDA generation |
 
 ## How changes propagate
 

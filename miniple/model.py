@@ -9,7 +9,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.checkpoint import checkpoint
 
-from attention_sinks import (
+from miniple.attention_sinks import (
     FLASH_ATTN_AVAILABLE as _FLASH_ATTN_AVAILABLE,
     cached_attention_with_sink,
     flash_attention_with_sink,

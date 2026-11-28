@@ -15,8 +15,8 @@ from lm_eval.tasks._yaml_loader import load_yaml
 from tqdm import tqdm
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from model import MiniPLE, MiniPLEConfig
-from tokenizer_utils import load_fixed_nanochat_tokenizer
+from miniple.model import MiniPLE, MiniPLEConfig
+from miniple.tokenizer_utils import load_fixed_nanochat_tokenizer
 
 
 # Match the dataset snapshots used for this project's earlier scores.

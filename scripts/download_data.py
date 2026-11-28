@@ -37,10 +37,10 @@ def validate_record(record, label):
 
 
 def load_metadata(root):
-    config = json.loads((root / "data_distribution.json").read_text())
+    config = json.loads((root / "config/data_distribution.json").read_text())
     manifest = json.loads((root / "baselines/3b/data_manifest.json").read_text())
     if not isinstance(config, dict):
-        raise ValueError("Invalid data_distribution.json")
+        raise ValueError("Invalid config/data_distribution.json")
     repo = config.get("repository", "")
     if not isinstance(repo, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
         raise ValueError("repository must be a GitHub owner/repository")

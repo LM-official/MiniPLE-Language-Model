@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import torch
 
-from attention_sinks import FLASH_ATTN_AVAILABLE
-from model import MiniPLE
+from miniple.attention_sinks import FLASH_ATTN_AVAILABLE
+from miniple.model import MiniPLE
 
 
 class KVGenerator:

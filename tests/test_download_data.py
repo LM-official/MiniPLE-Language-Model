@@ -59,7 +59,8 @@ class DownloadDataTests(unittest.TestCase):
         self.write_config()
 
     def write_config(self):
-        (self.root / "data_distribution.json").write_text(json.dumps(self.config))
+        (self.root / "config").mkdir(exist_ok=True)
+        (self.root / "config/data_distribution.json").write_text(json.dumps(self.config))
 
     def opener(self, request, timeout):
         self.assertEqual(timeout, 120)

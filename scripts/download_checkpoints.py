@@ -82,11 +82,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", choices=("3b", "50b", "all"), required=True,
                         help="Download only the reference needed for your track, or both")
-    parser.add_argument("--repository", help="GitHub OWNER/REPO (default: distribution.json)")
-    parser.add_argument("--tag", help="Release tag (default: distribution.json)")
+    parser.add_argument("--repository", help="GitHub OWNER/REPO (default: config/distribution.json)")
+    parser.add_argument("--tag", help="Release tag (default: config/distribution.json)")
     args = parser.parse_args()
     try:
-        config = json.loads((ROOT / "distribution.json").read_text())
+        config = json.loads((ROOT / "config/distribution.json").read_text())
         repository = args.repository or config["repository"]
         tag = args.tag or config["release"]
         verify_manifest(ROOT / "baselines/validation/manifest.json")

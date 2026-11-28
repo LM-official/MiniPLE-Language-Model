@@ -1,16 +1,27 @@
-# Student-generated environments, data, checkpoints, and runs.
+# Virtual environments
 .venv/
+.venv-eval/
+.venv-modal/
+
+# Python caches and compiled files
 __pycache__/
 *.py[cod]
 .pytest_cache/
-.DS_Store
+
+# Training data, runs, and checkpoints
 /data/
 /runs/
 /checkpoints/
 *.pt
 *.bin
+
+# Keep the supplied frozen validation data versioned
 !/baselines/validation/val_l2.bin
+
+# Temporary and partial files
 *.tmp
 *.part
 ~$*
-# Supplied small baseline figures and JSON records remain versioned.
+
+# Operating system files
+.DS_Store

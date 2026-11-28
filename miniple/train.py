@@ -16,11 +16,11 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-from model import MiniPLE, MiniPLEConfig
-from muon import MuonAdamW
-from sampled_softmax import CandidateBuilder, pr360_candidate_count, schedule_transitions
-from data_progress import read_progress, wait_for_tokens
-from validation_reference import (
+from miniple.model import MiniPLE, MiniPLEConfig
+from miniple.muon import MuonAdamW
+from miniple.sampled_softmax import CandidateBuilder, pr360_candidate_count, schedule_transitions
+from miniple.data_progress import read_progress, wait_for_tokens
+from miniple.validation_reference import (
     VALIDATION_TOKENS, verify_tokenizer_reference, verify_validation_reference,
 )
 
@@ -361,7 +361,7 @@ def evaluate(model, loader: MemmapTokenLoader, sequences: int, device, dtype):
 def load_metadata(data_dir: Path) -> dict[str, Any]:
     path = data_dir / "metadata.json"
     if not path.exists():
-        raise FileNotFoundError(f"Missing {path}. Run prepare_data.py first.")
+        raise FileNotFoundError(f"Missing {path}. Run scripts/prepare_data.py first.")
     return json.loads(path.read_text())
 
 
@@ -377,13 +377,13 @@ def validate_prepared_data(data_dir: Path, meta: dict[str, Any]) -> None:
     if int(meta.get("format_version", -1)) != 2:
         raise ValueError(
             "Prepared data format is outdated or unknown. Re-run this repo's "
-            "prepare_data.py so validation/train/decay slices use the leakage-safe packer."
+            "scripts/prepare_data.py so validation/train/decay slices use the leakage-safe packer."
         )
     packing = meta.get("packing", {})
     if packing.get("split_documents_across_output_files") is not False:
         raise ValueError(
             "Prepared data does not declare document-disjoint output boundaries. "
-            "Re-run prepare_data.py with the current repo."
+            "Re-run scripts/prepare_data.py with the current repo."
         )
     if int(meta.get("vocab_size", -1)) != 32_768:
         raise ValueError(

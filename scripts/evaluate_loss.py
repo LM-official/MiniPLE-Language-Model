@@ -10,9 +10,9 @@ import sys
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from model import MiniPLE, MiniPLEConfig
-from train import MemmapTokenLoader, choose_device, choose_dtype, evaluate, load_metadata, sha256_file
-from validation_reference import TOKENIZER_SHA256, VALIDATION_SHA256
+from miniple.model import MiniPLE, MiniPLEConfig
+from miniple.train import MemmapTokenLoader, choose_device, choose_dtype, evaluate, load_metadata, sha256_file
+from miniple.validation_reference import TOKENIZER_SHA256, VALIDATION_SHA256
 
 SEQUENCES = 128
 SEQ_LEN = 2048

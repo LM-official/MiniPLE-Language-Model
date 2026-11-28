@@ -14,9 +14,9 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import prepare_data
-import validation_reference
-import data_progress
+from scripts import prepare_data
+from miniple import validation_reference
+from miniple import data_progress
 
 
 class FixtureTokenizer:

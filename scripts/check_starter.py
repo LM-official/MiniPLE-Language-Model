@@ -31,18 +31,18 @@ def parser_defaults(filename, arguments):
 
 
 def main():
-    sources = [*ROOT.glob("*.py"), *(ROOT / "scripts").glob("*.py")]
+    sources = [*(ROOT / "miniple").glob("*.py"), *(ROOT / "scripts").glob("*.py")]
     for source in sources:
         ast.parse(source.read_text(), str(source))
     for script in (ROOT / "scripts").glob("*.sh"):
         subprocess.run(["bash", "-n", str(script)], check=True)
-    for name, args in [("train.py", ["--data-dir", "unused"]),
-                       ("prepare_data.py", ["--out-dir", "unused"])]:
+    for name, args in [("miniple/train.py", ["--data-dir", "unused"]),
+                       ("scripts/prepare_data.py", ["--out-dir", "unused"])]:
         defaults = parser_defaults(name, args)
         assert (defaults.stage1_tokens, defaults.decay_tokens, defaults.mix_start_tokens) == (
             2_100_000_000, 900_000_000, 1_500_000_000)
         assert defaults.seed == 1337
-        if name == "train.py":
+        if name == "miniple/train.py":
             assert defaults.warmup_tokens == 10_000_000 and defaults.resume is None
             assert defaults.validate_data_only is False
         else:
@@ -62,7 +62,7 @@ def main():
             f"#!{sys.executable}\nimport json, os, sys\n"
             "with open(os.environ['CALL_LOG'], 'a') as f: f.write(json.dumps(sys.argv[1:]) + '\\n')\n"
             "if '--validate-data-only' in sys.argv: sys.exit(int(os.environ.get('MOCK_VALIDATE_EXIT', '0')))\n"
-            "if 'train.py' in sys.argv: sys.exit(int(os.environ.get('MOCK_TRAIN_EXIT', '0')))\n")
+            "if 'miniple.train' in sys.argv: sys.exit(int(os.environ.get('MOCK_TRAIN_EXIT', '0')))\n")
         (bindir / "nvidia-smi").write_text(
             '#!/bin/bash\nprintf "%s\\n" "$*" >>"$GPU_LOG"\n'
             'if [[ "$*" == *"--query-gpu=uuid"* ]]; then echo GPU-MOCK; fi\n')
@@ -87,11 +87,11 @@ def main():
         (reference / "tokenizer.json").touch()
         subprocess.run(command, env=env, check=True, capture_output=True, text=True)
         prepare, validate, train = [json.loads(line) for line in log.read_text().splitlines()]
-        assert prepare[:2] == ["-u", "prepare_data.py"]
+        assert prepare[:2] == ["-u", "scripts/prepare_data.py"]
         assert prepare[prepare.index("--validation-reference") + 1] == "baselines/validation/val_l2.bin"
         assert prepare[prepare.index("--tokenizer-json") + 1] == "baselines/validation/tokenizer.json"
-        assert validate == ["-u", "train.py", "--data-dir", "data/ultrafineweb_3b", "--validate-data-only"]
-        assert train[:2] == ["-u", "train.py"]
+        assert validate == ["-u", "-m", "miniple.train", "--data-dir", "data/ultrafineweb_3b", "--validate-data-only"]
+        assert train[:3] == ["-u", "-m", "miniple.train"]
         expected = {"--data-dir": "data/ultrafineweb_3b", "--out-dir": "runs/baseline_3b",
                     "--stage1-tokens": "2100000000", "--decay-tokens": "900000000",
                     "--mix-start-tokens": "1500000000", "--warmup-tokens": "10000000",

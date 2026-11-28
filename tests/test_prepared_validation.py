@@ -12,9 +12,9 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import train
-import validation_reference
-from data_progress import publish_tokens
+from miniple import train
+from miniple import validation_reference
+from miniple.data_progress import publish_tokens
 
 
 class PreparedValidationTests(unittest.TestCase):

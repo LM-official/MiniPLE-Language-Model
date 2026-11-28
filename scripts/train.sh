@@ -46,11 +46,11 @@ if [[ ! -f "$data_dir/metadata.json" ]]; then
     --mix-start-tokens "$mix_start_tokens" --val-tokens 5000000
     --validation-reference baselines/validation/val_l2.bin
     --tokenizer-json baselines/validation/tokenizer.json)
-  "$python_bin" -u prepare_data.py "${prepare_args[@]}" \
+  "$python_bin" -u scripts/prepare_data.py "${prepare_args[@]}" \
     2>&1 | tee -a "$out_dir/prepare.log"
 fi
 printf '%s\n' validating_data >"$out_dir/status"
-CUDA_VISIBLE_DEVICES="" "$python_bin" -u train.py --data-dir "$data_dir" --validate-data-only \
+CUDA_VISIBLE_DEVICES="" "$python_bin" -u -m miniple.train --data-dir "$data_dir" --validate-data-only \
   2>&1 | tee -a "$out_dir/prepare.log"
 export CUDA_VISIBLE_DEVICES="$(nvidia-smi -i "$gpu_id" --query-gpu=uuid --format=csv,noheader)"
 printf '%s\n' waiting_for_gpu >"$out_dir/status"
@@ -59,7 +59,7 @@ while [[ -n "$(nvidia-smi -i "$gpu_id" --query-compute-apps=pid --format=csv,noh
   sleep 60
 done
 printf '%s\n' training >"$out_dir/status"
-"$python_bin" -u train.py --data-dir "$data_dir" --out-dir "$out_dir" \
+"$python_bin" -u -m miniple.train --data-dir "$data_dir" --out-dir "$out_dir" \
   --stage1-tokens "$stage1_tokens" --decay-tokens "$decay_tokens" \
   --mix-start-tokens "$mix_start_tokens" \
   --micro-batch 20 --grad-accum 4 --seq-len 2048 \

@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 import evaluate_loss
-from model import MiniPLE, MiniPLEConfig
-from train import MemmapTokenLoader, evaluate
+from miniple.model import MiniPLE, MiniPLEConfig
+from miniple.train import MemmapTokenLoader, evaluate
 
 
 class ValidationContractTests(unittest.TestCase):
