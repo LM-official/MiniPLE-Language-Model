@@ -174,6 +174,12 @@ def parse_args():
     p.add_argument("--beta1", type=float, default=0.9)
     p.add_argument("--beta2", type=float, default=0.95)
     p.add_argument("--grad-clip", type=float, default=1.0)
+    p.add_argument(
+        "--decay-shape",
+        choices=["linear", "cosine", "sqrt"],
+        default="linear",
+        help="Shape of the final LR decay (cooldown). 'linear' is the unchanged baseline.",
+    )
 
     p.add_argument("--eval-interval", type=int, default=250)
     p.add_argument(
@@ -272,8 +278,9 @@ def wsd_lr(
     stage1_steps: int,
     base_lr: float,
     warmup_steps: int,
+    decay_shape: str = "linear",
 ) -> float:
-    """Warmup -> Stable -> linear Decay to zero."""
+    """Warmup -> Stable -> Decay to zero (shape selectable; 'linear' = baseline)."""
     warmup_steps = max(1, int(warmup_steps))
 
     if step < warmup_steps:
@@ -288,7 +295,13 @@ def wsd_lr(
     if decay_steps == 1:
         return 0.0
     frac = min(1.0, decay_index / (decay_steps - 1))
-    return base_lr * (1.0 - frac)
+    if decay_shape == "linear":
+        return base_lr * (1.0 - frac)
+    if decay_shape == "cosine":
+        return base_lr * 0.5 * (1.0 + math.cos(math.pi * frac))
+    if decay_shape == "sqrt":
+        return base_lr * (1.0 - math.sqrt(frac))
+    raise ValueError(f"Unknown decay shape: {decay_shape}")
 
 
 def save_checkpoint(
@@ -795,6 +808,7 @@ def main():
             stage1_steps,
             1.0,
             warmup_steps,
+            decay_shape=args.decay_shape,
         )
         lr = args.lr * lr_factor
         for group in optimizer.param_groups:
