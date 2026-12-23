@@ -1,0 +1,20 @@
+{
+  "checkpoint": "/vol/runs/track_a_control_h100/final_l3_mix.pt",
+  "checkpoint_sha256": "52d3d14cfed8684114f3de392d9b0c0a594befa73232dab52cefd375592275a0",
+  "step": 18310,
+  "training_tokens": 2999910400,
+  "loss": 3.0078569650650024,
+  "perplexity": 20.24396987114385,
+  "full_vocabulary": true,
+  "sequences": 128,
+  "sequence_length": 2048,
+  "validation_tokens": 262144,
+  "validation_sha256": "cd9b0e5cbf20e45922905d249a1dfe397d66abe886aa622d2632eaeb604e81a8",
+  "tokenizer_sha256": "78025606dd6a505cd74f4b187866bf5540ee83239131aa2f1ddefdfd2e104272",
+  "batch_size": 20,
+  "device": "cuda",
+  "dtype": "torch.bfloat16",
+  "torch_version": "2.8.0+cu128",
+  "attention_backend": "flash",
+  "loss_backend": "liger"
+}
