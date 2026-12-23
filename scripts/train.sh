@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Default 3B-token single-GPU recipe, initialized from scratch. Pass --resume PATH to continue a checkpoint.
+# 3B-token single-GPU recipe. Set FFN_TYPE=swiglu for the SwiGLU variant.
+# Pass --resume PATH to continue a checkpoint with the same FFN_TYPE and D_FF.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 python_bin="${PYTHON:-$PWD/.venv/bin/python}"
@@ -10,6 +11,16 @@ stage1_tokens="${STAGE1_TOKENS:-2100000000}"
 decay_tokens="${DECAY_TOKENS:-900000000}"
 mix_start_tokens="${MIX_START_TOKENS:-1500000000}"
 warmup_tokens="${WARMUP_TOKENS:-10000000}"
+ffn_type="${FFN_TYPE:-relu2}"
+case "$ffn_type" in
+  relu2) d_ff="${D_FF:-3072}" ;;
+  swiglu) d_ff="${D_FF:-2048}" ;;
+  *) echo "Invalid FFN_TYPE: $ffn_type (expected relu2 or swiglu)" >&2; exit 2 ;;
+esac
+if [[ ! "$d_ff" =~ ^[1-9][0-9]*$ ]]; then
+  echo "Invalid D_FF: $d_ff (expected a positive integer)" >&2
+  exit 2
+fi
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
 export TORCHINDUCTOR_COMPILE_THREADS="${TORCHINDUCTOR_COMPILE_THREADS:-4}"
 export PYTHONUNBUFFERED=1
@@ -63,6 +74,7 @@ printf '%s\n' training >"$out_dir/status"
   --stage1-tokens "$stage1_tokens" --decay-tokens "$decay_tokens" \
   --mix-start-tokens "$mix_start_tokens" \
   --micro-batch 20 --grad-accum 4 --seq-len 2048 \
+  --ffn-type "$ffn_type" --d-ff "$d_ff" \
   --lr 6e-4 --muon-lr 8e-4 --warmup-tokens "$warmup_tokens" \
   --attn flash --loss-backend liger --dtype bf16 \
   --sampled-softmax pr360 --full-softmax-at-decay \

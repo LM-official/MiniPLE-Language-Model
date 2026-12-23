@@ -35,6 +35,7 @@ class MiniPLEConfig:
     n_layers: int = 18
     d_model: int = 640
     d_ff: int = 3_072
+    ffn_type: str = "relu2"
 
     n_heads: int = 8
     n_kv_heads: int = 2
@@ -72,7 +73,46 @@ class MiniPLEConfig:
                 "Checkpoint architecture is incompatible with MiniPLE v2. "
                 "Use the source snapshot recorded for that checkpoint."
             )
-        cfg = cls(**config)
+
+        # Work on a copy: the checkpoint's recorded configuration stays unchanged.
+        compatible_config = dict(config)
+
+        # The historical implementation recorded options that this branch does not
+        # implement. Accept only the values corresponding to the baseline behavior.
+        if "global_rope_fraction" in compatible_config:
+            fraction = compatible_config.pop("global_rope_fraction")
+
+            if (
+                isinstance(fraction, bool)
+                or not isinstance(fraction, (int, float))
+                or not math.isfinite(fraction)
+                or fraction != 0.0
+                or compatible_config.get("global_nope", True) is not True
+            ):
+                raise ValueError(
+                    "This branch only supports historical global_rope_fraction=0.0 "
+                    "with global_nope=True. Use the original source for other settings."
+                )
+
+        if "ple_static_scale" in compatible_config:
+            scale = compatible_config.pop("ple_static_scale")
+
+            if scale != "none":
+                raise ValueError(
+                    "This branch only supports historical ple_static_scale='none'. "
+                    "Use the original source for other settings."
+                )
+
+        if "ple_pre_norm" in compatible_config:
+            pre_norm = compatible_config.pop("ple_pre_norm")
+
+            if pre_norm is not False:
+                raise ValueError(
+                    "This branch only supports historical ple_pre_norm=False. "
+                    "Use the original source for other settings."
+                )
+
+        cfg = cls(**compatible_config)
         cfg.validate()
         return cfg
 
@@ -94,6 +134,8 @@ class MiniPLEConfig:
             raise ValueError("attention_pattern must contain one L or G per layer")
         if not isinstance(self.global_nope, bool):
             raise ValueError("global_nope must be a boolean")
+        if self.ffn_type not in {"relu2", "swiglu"}:
+            raise ValueError("ffn_type must be one of: relu2, swiglu")
         if self.attn_backend not in {"auto", "flash", "sdpa"}:
             raise ValueError("attn_backend must be one of: auto, flash, sdpa")
         if self.loss_backend not in {"auto", "torch", "liger", "chunked"}:
@@ -235,6 +277,21 @@ class ReLU2MLP(nn.Module):
         return self.fc2(h)
 
 
+class SwiGLUMLP(nn.Module):
+    """Bias-free SiLU-gated FFN, with the same pre-norm as ReLU2MLP."""
+
+    def __init__(self, cfg: MiniPLEConfig):
+        super().__init__()
+        self.norm = nn.RMSNorm(cfg.d_model, eps=cfg.rms_eps)
+        self.w_gate = nn.Linear(cfg.d_model, cfg.d_ff, bias=False)
+        self.w_up = nn.Linear(cfg.d_model, cfg.d_ff, bias=False)
+        self.w_down = nn.Linear(cfg.d_ff, cfg.d_model, bias=False)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        h = self.norm(x)
+        return self.w_down(F.silu(self.w_gate(h)) * self.w_up(h))
+
+
 class PLEInjection(nn.Module):
     """Gemma-4-inspired gated injection of a layer-specific token embedding."""
 
@@ -256,7 +313,7 @@ class MiniPLEBlock(nn.Module):
     def __init__(self, cfg: MiniPLEConfig, is_local: bool):
         super().__init__()
         self.attn = GQAAttention(cfg, is_local=is_local)
-        self.mlp = ReLU2MLP(cfg)
+        self.mlp = ReLU2MLP(cfg) if cfg.ffn_type == "relu2" else SwiGLUMLP(cfg)
         self.ple = PLEInjection(cfg)
 
     def forward(
@@ -331,7 +388,12 @@ class MiniPLE(nn.Module):
         # Residual branches start as identity paths, as in the speedrun-inspired recipe.
         for block in self.blocks:
             nn.init.zeros_(block.attn.out_proj.weight)
-            nn.init.zeros_(block.mlp.fc2.weight)
+            if isinstance(block.mlp, ReLU2MLP):
+                nn.init.zeros_(block.mlp.fc2.weight)
+            elif isinstance(block.mlp, SwiGLUMLP):
+                nn.init.zeros_(block.mlp.w_down.weight)
+            else:
+                raise TypeError(f"Unsupported MLP module: {type(block.mlp).__name__}")
 
     def num_parameters(self) -> int:
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
