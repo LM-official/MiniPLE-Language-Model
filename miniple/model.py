@@ -41,7 +41,9 @@ class MiniPLEConfig:
     head_dim: int = 64
     local_window: int = 256
     attention_pattern: str = "GGLLLGLLLGLLLGLLLG"
-    global_nope: bool = True  # Local layers keep RoPE; global layers omit it.
+    global_nope: bool = True  # Local layers keep full RoPE.
+    # None preserves the behavior of older configurations that only stored global_nope.
+    global_rope_fraction: float | None = None
 
     # Gemma-4-inspired per-layer token memory.
     ple_dim: int = 64
@@ -65,6 +67,17 @@ class MiniPLEConfig:
 
     gradient_checkpointing: bool = False
 
+    def __post_init__(self) -> None:
+        if self.global_rope_fraction is None:
+            self.global_rope_fraction = 0.0 if self.global_nope else 1.0
+        elif (not isinstance(self.global_rope_fraction, bool)
+              and isinstance(self.global_rope_fraction, (int, float))
+              and math.isfinite(self.global_rope_fraction)):
+            self.global_nope = self.global_rope_fraction == 0.0
+
+    def global_rotary_dim(self) -> int:
+        return int(round(self.head_dim * self.global_rope_fraction))
+
     @classmethod
     def from_checkpoint(cls, config: dict) -> "MiniPLEConfig":
         if config.get("architecture_version") != 2:
@@ -72,7 +85,23 @@ class MiniPLEConfig:
                 "Checkpoint architecture is incompatible with MiniPLE v2. "
                 "Use the source snapshot recorded for that checkpoint."
             )
-        cfg = cls(**config)
+        # Historical checkpoints contain options outside this isolated branch.
+        # Accept only settings equivalent to its unchanged ReLU²/PLE baseline.
+        compatible_config = dict(config)
+        for name, expected in (("ffn_type", "relu2"), ("ple_static_scale", "none"),
+                               ("ple_pre_norm", False)):
+            if name in compatible_config:
+                value = compatible_config.pop(name)
+                if value != expected or (name == "ple_pre_norm" and value is not False):
+                    raise ValueError(f"Unsupported historical checkpoint setting: {name}={value!r}")
+        if "global_rope_fraction" in compatible_config and "global_nope" in compatible_config:
+            fraction = compatible_config["global_rope_fraction"]
+            nope = compatible_config["global_nope"]
+            if (isinstance(fraction, bool) or not isinstance(fraction, (int, float))
+                    or not math.isfinite(fraction) or not isinstance(nope, bool)
+                    or nope != (fraction == 0.0)):
+                raise ValueError("Inconsistent global RoPE settings in checkpoint")
+        cfg = cls(**compatible_config)
         cfg.validate()
         return cfg
 
@@ -94,6 +123,17 @@ class MiniPLEConfig:
             raise ValueError("attention_pattern must contain one L or G per layer")
         if not isinstance(self.global_nope, bool):
             raise ValueError("global_nope must be a boolean")
+        if (isinstance(self.global_rope_fraction, bool)
+                or not isinstance(self.global_rope_fraction, (int, float))
+                or not math.isfinite(self.global_rope_fraction)
+                or not 0.0 <= float(self.global_rope_fraction) <= 1.0):
+            raise ValueError("global_rope_fraction must be a finite float in [0.0, 1.0]")
+        rotary_exact = self.head_dim * float(self.global_rope_fraction)
+        rotary_dim = self.global_rotary_dim()
+        if abs(rotary_exact - rotary_dim) > 1e-9 or rotary_dim % 2:
+            raise ValueError("head_dim * global_rope_fraction must be an even integer")
+        if self.global_nope != (rotary_dim == 0):
+            raise ValueError("global_nope and global_rope_fraction must agree")
         if self.attn_backend not in {"auto", "flash", "sdpa"}:
             raise ValueError("attn_backend must be one of: auto, flash, sdpa")
         if self.loss_backend not in {"auto", "torch", "liger", "chunked"}:
@@ -101,12 +141,15 @@ class MiniPLEConfig:
 
 
 class RotaryEmbedding(nn.Module):
-    """Precomputed RoPE cache. Input layout is [B, T, H, D]."""
+    """Precomputed full or partial RoPE cache for inputs [B, T, H, D]."""
 
-    def __init__(self, head_dim: int, max_seq_len: int, base: float = 10_000.0):
+    def __init__(self, rotary_dim: int, max_seq_len: int, base: float = 10_000.0):
         super().__init__()
+        if rotary_dim <= 0 or rotary_dim % 2:
+            raise ValueError("rotary_dim must be a positive even integer")
+        self.rotary_dim = rotary_dim
         inv_freq = 1.0 / (
-            base ** (torch.arange(0, head_dim, 2, dtype=torch.float32) / head_dim)
+            base ** (torch.arange(0, rotary_dim, 2, dtype=torch.float32) / rotary_dim)
         )
         positions = torch.arange(max_seq_len, dtype=torch.float32)
         freqs = torch.outer(positions, inv_freq)
@@ -117,11 +160,15 @@ class RotaryEmbedding(nn.Module):
         t = x.size(1)
         cos = self.cos[:t].to(device=x.device, dtype=x.dtype)[None, :, None, :]
         sin = self.sin[:t].to(device=x.device, dtype=x.dtype)[None, :, None, :]
-        x_even = x[..., 0::2]
-        x_odd = x[..., 1::2]
+        x_rot = x[..., :self.rotary_dim]
+        x_even = x_rot[..., 0::2]
+        x_odd = x_rot[..., 1::2]
         y_even = x_even * cos - x_odd * sin
         y_odd = x_even * sin + x_odd * cos
-        return torch.stack((y_even, y_odd), dim=-1).flatten(-2)
+        y_rot = torch.stack((y_even, y_odd), dim=-1).flatten(-2)
+        if self.rotary_dim == x.size(-1):
+            return y_rot
+        return torch.cat((y_rot, x[..., self.rotary_dim:]), dim=-1)
 
 
 class GQAAttention(nn.Module):
@@ -140,12 +187,13 @@ class GQAAttention(nn.Module):
             bias=False,
         )
 
-        # QK-Norm applies to every layer; RoPE is optional on global layers.
+        # Local layers rotate the full head; global layers rotate the configured prefix.
         self.q_norm = nn.RMSNorm(cfg.head_dim, eps=cfg.rms_eps)
         self.k_norm = nn.RMSNorm(cfg.head_dim, eps=cfg.rms_eps)
+        rotary_dim = cfg.head_dim if is_local else cfg.global_rotary_dim()
         self.rope = (
-            RotaryEmbedding(cfg.head_dim, cfg.max_seq_len, cfg.rope_base)
-            if is_local or not cfg.global_nope else None
+            RotaryEmbedding(rotary_dim, cfg.max_seq_len, cfg.rope_base)
+            if rotary_dim > 0 else None
         )
         self.sink_logits = nn.Parameter(torch.zeros(cfg.n_heads))
 

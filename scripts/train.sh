@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Default 3B-token single-GPU recipe, initialized from scratch. Pass --resume PATH to continue a checkpoint.
+# 3B-token recipe. Set GLOBAL_ROPE_FRACTION=0.5 for partial global RoPE.
+# Pass --resume PATH with the same GLOBAL_ROPE_FRACTION to continue a checkpoint.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 python_bin="${PYTHON:-$PWD/.venv/bin/python}"
@@ -10,6 +11,11 @@ stage1_tokens="${STAGE1_TOKENS:-2100000000}"
 decay_tokens="${DECAY_TOKENS:-900000000}"
 mix_start_tokens="${MIX_START_TOKENS:-1500000000}"
 warmup_tokens="${WARMUP_TOKENS:-10000000}"
+global_rope_fraction="${GLOBAL_ROPE_FRACTION:-0.0}"
+if [[ ! "$global_rope_fraction" =~ ^(0(\.[0-9]+)?|1(\.0+)?)$ ]]; then
+  echo "Invalid GLOBAL_ROPE_FRACTION: $global_rope_fraction (expected a decimal in [0, 1])" >&2
+  exit 2
+fi
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
 export TORCHINDUCTOR_COMPILE_THREADS="${TORCHINDUCTOR_COMPILE_THREADS:-4}"
 export PYTHONUNBUFFERED=1
@@ -63,6 +69,7 @@ printf '%s\n' training >"$out_dir/status"
   --stage1-tokens "$stage1_tokens" --decay-tokens "$decay_tokens" \
   --mix-start-tokens "$mix_start_tokens" \
   --micro-batch 20 --grad-accum 4 --seq-len 2048 \
+  --global-rope-fraction "$global_rope_fraction" \
   --lr 6e-4 --muon-lr 8e-4 --warmup-tokens "$warmup_tokens" \
   --attn flash --loss-backend liger --dtype bf16 \
   --sampled-softmax pr360 --full-softmax-at-decay \

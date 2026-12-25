@@ -28,6 +28,8 @@ class KVGenerator:
             raise ValueError("Invalid batch_size, prefill_chunk_size, temperature, top_k, or top_p")
         if model.cfg.head_dim % 16:
             raise ValueError("Cached FlashAttention RoPE requires head_dim divisible by 16")
+        if model.cfg.global_rotary_dim() % 16:
+            raise ValueError("Cached FlashAttention RoPE requires global rotary_dim divisible by 16")
         self.model = model
         self.batch_size = batch_size
         self.temperature = temperature

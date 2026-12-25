@@ -174,6 +174,8 @@ def main() -> None:
         "checkpoint_sha256": sha256_file(args.checkpoint),
         "step": completed_steps,
         "training_tokens": completed_steps * tokens_per_step,
+        "global_rope_fraction": cfg.global_rope_fraction,
+        "global_rotary_dim": cfg.global_rotary_dim(),
         "local_window": cfg.local_window,
         "d_ff": cfg.d_ff,
         "full_vocabulary": True,
