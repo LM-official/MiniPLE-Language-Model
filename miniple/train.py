@@ -157,6 +157,10 @@ def parse_args():
     p.add_argument("--micro-batch", type=int, default=20)
     p.add_argument("--grad-accum", type=int, default=4)
     p.add_argument("--seq-len", type=int, default=2048)
+    p.add_argument(
+        "--ple-static-scale", choices=("none", "d_model", "ple_dim"), default="none",
+        help="Scale static PLE embeddings by 1, sqrt(d_model), or sqrt(ple_dim)",
+    )
 
     # Muon hidden matrices and auxiliary AdamW use independent peak rates.
     p.add_argument("--lr", type=float, default=6e-4)
@@ -458,6 +462,18 @@ def restore_loader_states(state, stage1, decay_l3, decay_l2, val, sampled_builde
         sampled_builder.load_state_dict(state["sampled_softmax"])
 
 
+def validate_resume_model_config(
+    cfg: MiniPLEConfig, *, vocab_size: int, seq_len: int, ple_static_scale: str,
+) -> None:
+    if cfg.vocab_size != vocab_size or cfg.max_seq_len != seq_len:
+        raise ValueError("Resume vocabulary/context mismatch; keep data and --seq-len unchanged")
+    if cfg.ple_static_scale != ple_static_scale:
+        raise ValueError(
+            f"Resume ple_static_scale mismatch: checkpoint={cfg.ple_static_scale}, "
+            f"current={ple_static_scale}. Keep --ple-static-scale unchanged."
+        )
+
+
 def log_metrics(out_dir: Path, event: str, **values) -> None:
     """Append one durable, machine-readable record at existing logging points."""
     record = {"time_unix": time.time(), "event": event, **values}
@@ -507,10 +523,11 @@ def main():
         if ckpt.get("optimizer", {}).get("muon_version") != 1:
             raise ValueError("Resume requires a MuonAdamW v1 checkpoint")
         cfg = MiniPLEConfig.from_checkpoint(ckpt["model_config"])
-        if cfg.vocab_size != vocab_size or cfg.max_seq_len != args.seq_len:
-            raise ValueError("Resume vocabulary/context mismatch; keep data and --seq-len unchanged")
+        validate_resume_model_config(cfg, vocab_size=vocab_size, seq_len=args.seq_len,
+                                     ple_static_scale=args.ple_static_scale)
     else:
-        cfg = MiniPLEConfig(vocab_size=vocab_size, max_seq_len=args.seq_len)
+        cfg = MiniPLEConfig(vocab_size=vocab_size, max_seq_len=args.seq_len,
+                            ple_static_scale=args.ple_static_scale)
     cfg.attn_backend = args.attn
     cfg.loss_backend = args.loss_backend
     cfg.gradient_checkpointing = args.grad_checkpointing
@@ -521,6 +538,7 @@ def main():
         f"trainable parameters: {raw_model.num_parameters():,} "
         f"({raw_model.num_parameters()/1e6:.3f}M)"
     )
+    print(f"PLE static scale: {cfg.ple_static_scale}")
     print(f"position encoding: local=RoPE; global={'NoPE' if cfg.global_nope else 'RoPE'}")
     print(f"attention layout: {cfg.attention_pattern}")
     print(f"attention windows: local={cfg.local_window}; global/context={cfg.max_seq_len}")

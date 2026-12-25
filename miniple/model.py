@@ -45,6 +45,7 @@ class MiniPLEConfig:
 
     # Gemma-4-inspired per-layer token memory.
     ple_dim: int = 64
+    ple_static_scale: str = "none"
 
     dropout: float = 0.0
     rope_base: float = 10_000.0
@@ -72,7 +73,21 @@ class MiniPLEConfig:
                 "Checkpoint architecture is incompatible with MiniPLE v2. "
                 "Use the source snapshot recorded for that checkpoint."
             )
-        cfg = cls(**config)
+        # Historical runs recorded additional experiment flags. Accept only
+        # their baseline values; do not silently change the architecture.
+        compatible_config = dict(config)
+        for name, expected in (("ffn_type", "relu2"), ("ple_pre_norm", False)):
+            if name in compatible_config:
+                value = compatible_config.pop(name)
+                if value != expected or (name == "ple_pre_norm" and value is not False):
+                    raise ValueError(f"Unsupported historical checkpoint setting: {name}={value!r}")
+        if "global_rope_fraction" in compatible_config:
+            fraction = compatible_config.pop("global_rope_fraction")
+            if (isinstance(fraction, bool) or not isinstance(fraction, (int, float))
+                    or not math.isfinite(fraction) or fraction != 0.0
+                    or compatible_config.get("global_nope", True) is not True):
+                raise ValueError("Unsupported historical global RoPE configuration")
+        cfg = cls(**compatible_config)
         cfg.validate()
         return cfg
 
@@ -94,6 +109,8 @@ class MiniPLEConfig:
             raise ValueError("attention_pattern must contain one L or G per layer")
         if not isinstance(self.global_nope, bool):
             raise ValueError("global_nope must be a boolean")
+        if not isinstance(self.ple_static_scale, str) or self.ple_static_scale not in {"none", "d_model", "ple_dim"}:
+            raise ValueError("ple_static_scale must be one of: none, d_model, ple_dim")
         if self.attn_backend not in {"auto", "flash", "sdpa"}:
             raise ValueError("attn_backend must be one of: auto, flash, sdpa")
         if self.loss_backend not in {"auto", "torch", "liger", "chunked"}:
@@ -348,9 +365,21 @@ class MiniPLE(nn.Module):
                 return x.to(dtype=target_dtype)
         return x
 
+    def _ple_static_scale_factor(self) -> float:
+        if self.cfg.ple_static_scale == "none":
+            return 1.0
+        if self.cfg.ple_static_scale == "d_model":
+            return math.sqrt(self.cfg.d_model)
+        if self.cfg.ple_static_scale == "ple_dim":
+            return math.sqrt(self.cfg.ple_dim)
+        raise ValueError(f"Unsupported ple_static_scale: {self.cfg.ple_static_scale}")
+
     def _build_ple(self, input_ids: torch.Tensor, token_emb: torch.Tensor) -> torch.Tensor:
         b, t = input_ids.shape
-        static = self.ple_embedding(input_ids).to(dtype=token_emb.dtype).view(
+        static_raw = self.ple_embedding(input_ids)
+        if self.cfg.ple_static_scale != "none":
+            static_raw = static_raw * self._ple_static_scale_factor()
+        static = static_raw.to(dtype=token_emb.dtype).view(
             b, t, self.cfg.n_layers, self.cfg.ple_dim
         )
         contextual = self.ple_context_proj(self.ple_context_norm(token_emb)).view(

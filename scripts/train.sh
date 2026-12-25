@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Default 3B-token single-GPU recipe, initialized from scratch. Pass --resume PATH to continue a checkpoint.
+# 3B-token recipe. Select static PLE scaling with PLE_STATIC_SCALE.
+# Pass --resume PATH with the same PLE_STATIC_SCALE to continue a checkpoint.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 python_bin="${PYTHON:-$PWD/.venv/bin/python}"
@@ -10,6 +11,11 @@ stage1_tokens="${STAGE1_TOKENS:-2100000000}"
 decay_tokens="${DECAY_TOKENS:-900000000}"
 mix_start_tokens="${MIX_START_TOKENS:-1500000000}"
 warmup_tokens="${WARMUP_TOKENS:-10000000}"
+ple_static_scale="${PLE_STATIC_SCALE:-none}"
+case "$ple_static_scale" in
+  none|d_model|ple_dim) ;;
+  *) echo "Invalid PLE_STATIC_SCALE: $ple_static_scale (expected none, d_model, or ple_dim)" >&2; exit 2 ;;
+esac
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
 export TORCHINDUCTOR_COMPILE_THREADS="${TORCHINDUCTOR_COMPILE_THREADS:-4}"
 export PYTHONUNBUFFERED=1
@@ -63,6 +69,7 @@ printf '%s\n' training >"$out_dir/status"
   --stage1-tokens "$stage1_tokens" --decay-tokens "$decay_tokens" \
   --mix-start-tokens "$mix_start_tokens" \
   --micro-batch 20 --grad-accum 4 --seq-len 2048 \
+  --ple-static-scale "$ple_static_scale" \
   --lr 6e-4 --muon-lr 8e-4 --warmup-tokens "$warmup_tokens" \
   --attn flash --loss-backend liger --dtype bf16 \
   --sampled-softmax pr360 --full-softmax-at-decay \
